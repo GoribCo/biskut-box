@@ -1,127 +1,95 @@
-// Pure, timestamp-driven round logic. No React, no timers: callers pass `now` (ms).
+import type { Cap, GameConfig, GameState, Player, Vec } from './types.ts';
+import {
+  CAP_R,
+  DEFAULT_TARGET,
+  MAX_DRAG,
+  MAX_PLAYERS,
+  MAX_TARGET,
+  MIN_DRAG,
+  MIN_PLAYERS,
+  MIN_TARGET,
+  PLAYER_COLORS,
+  POWER,
+  START_X,
+  START_Y,
+  TARGET,
+  TARGET_R,
+} from './constants.ts';
 
-export const ROUND_MS = 60_000;
-export const WINDOW_START_MS = 1200;
-export const WINDOW_END_MS = 600;
-
-export const SPITTERS = ['driver', 'passenger'] as const;
-export type Spitter = (typeof SPITTERS)[number];
-
-export interface Stats {
-  spits: number;
-  hits: number;
-  escaped: number;
-  score: number;
-  bestReaction: number | null; // ms
+let idCounter = 0;
+export function uid(prefix = 'id'): string {
+  idCounter += 1;
+  return `${prefix}-${idCounter}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-export interface Spit {
-  spitter: Spitter;
-  startedAt: number;
-  windowMs: number;
+export function clamp(n: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, n));
 }
 
-export interface GameEvent {
-  id: number; // increments per event so the UI can react once to each
-  type: 'spit' | 'hit' | 'escaped';
-  spitter: Spitter;
+export function defaultName(i: number): string {
+  return PLAYER_COLORS[i].name;
 }
 
-export interface Round {
-  startedAt: number;
-  nextSpitAt: number;
-  spit: Spit | null;
-  stats: Stats;
-  over: boolean;
-  event: GameEvent | null;
+export function defaultConfig(): GameConfig {
+  return { playerNames: [defaultName(0), defaultName(1)], targetScore: DEFAULT_TARGET };
 }
 
-export type Rng = () => number;
+export function createPlayers(cfg: GameConfig): Player[] {
+  const count = clamp(cfg.playerNames.length, MIN_PLAYERS, MAX_PLAYERS);
+  return Array.from({ length: count }, (_, i) => ({
+    id: uid('p'),
+    name: cfg.playerNames[i]?.trim() || defaultName(i),
+    colorIndex: i,
+    hits: 0,
+    flicks: 0,
+  }));
+}
 
-const progress = (r: Round, now: number) => Math.min(1, Math.max(0, (now - r.startedAt) / ROUND_MS));
+/** Player 0 bottom centre, 1 top centre, then further seats left/right of centre on alternating sides. */
+export function startPos(playerIndex: number): Vec {
+  const bottom = playerIndex % 2 === 0;
+  const seat = Math.floor(playerIndex / 2);
+  // mirror the top row so each top seat faces its bottom counterpart diagonally
+  const x = bottom ? START_X[seat] : 100 - START_X[seat];
+  return { x, y: bottom ? START_Y.bottom : START_Y.top };
+}
 
-export const windowAt = (p: number) => WINDOW_START_MS - (WINDOW_START_MS - WINDOW_END_MS) * p;
+export function restingCap(playerIndex: number): Cap {
+  return { pos: startPos(playerIndex), vel: { x: 0, y: 0 }, moving: false };
+}
 
-// Gap before the next spit shrinks from ~2s to ~0.8s (randomised), so spits get more frequent.
-const gapAt = (p: number, rng: Rng) => (2000 - 1200 * p) * (0.6 + 0.8 * rng());
-
-export function startRound(now: number, rng: Rng = Math.random): Round {
+export function newGame(cfg: GameConfig): GameState {
   return {
-    startedAt: now,
-    nextSpitAt: now + 1000 + 1000 * rng(),
-    spit: null,
-    stats: { spits: 0, hits: 0, escaped: 0, score: 0, bestReaction: null },
-    over: false,
-    event: null,
+    status: 'playing',
+    players: createPlayers(cfg),
+    active: 0,
+    cap: restingCap(0),
+    lastResult: null,
+    targetScore: clamp(cfg.targetScore, MIN_TARGET, MAX_TARGET),
   };
 }
 
-const emit = (r: Round, type: GameEvent['type'], spitter: Spitter): GameEvent => ({
-  id: (r.event?.id ?? 0) + 1,
-  type,
-  spitter,
-});
-
-export function tick(r: Round, now: number, rng: Rng = Math.random): Round {
-  if (r.over) return r;
-  const elapsed = now - r.startedAt;
-  const p = progress(r, now);
-
-  if (r.spit && now - r.spit.startedAt > r.spit.windowMs) {
-    const next: Round = {
-      ...r,
-      spit: null,
-      nextSpitAt: now + gapAt(p, rng),
-      stats: { ...r.stats, escaped: r.stats.escaped + 1 },
-      event: emit(r, 'escaped', r.spit.spitter),
-    };
-    return elapsed >= ROUND_MS ? { ...next, over: true } : next;
-  }
-  if (elapsed >= ROUND_MS) {
-    // Spits are never started if their window would cross the end, so only a late tick lands here.
-    return r.spit ? r : { ...r, over: true };
-  }
-  const windowMs = windowAt(p);
-  if (!r.spit && now >= r.nextSpitAt && elapsed + windowMs <= ROUND_MS) {
-    const spitter = SPITTERS[Math.floor(rng() * SPITTERS.length)];
-    return {
-      ...r,
-      spit: { spitter, startedAt: now, windowMs },
-      stats: { ...r.stats, spits: r.stats.spits + 1 },
-      event: emit(r, 'spit', spitter),
-    };
-  }
-  // No room left for another spit: end the round once the clock runs out (handled above).
-  return r;
+/** Drag is pointer minus cap centre; the cap launches the opposite way. Null if too short (FR-9). */
+export function launchVelocity(drag: Vec): Vec | null {
+  const len = Math.hypot(drag.x, drag.y);
+  if (len < MIN_DRAG) return null;
+  const speed = POWER * Math.min(len, MAX_DRAG);
+  return { x: (-drag.x / len) * speed, y: (-drag.y / len) * speed };
 }
 
-export function tap(r: Round, now: number, rng: Rng = Math.random): Round {
-  if (r.over || !r.spit || now - r.spit.startedAt > r.spit.windowMs) return r; // ignored
-  const reaction = now - r.spit.startedAt;
-  const points = 100 + Math.round(100 * (1 - reaction / r.spit.windowMs));
-  const { stats } = r;
-  return {
-    ...r,
-    spit: null,
-    nextSpitAt: now + gapAt(progress(r, now), rng),
-    stats: {
-      ...stats,
-      hits: stats.hits + 1,
-      score: stats.score + points,
-      bestReaction: stats.bestReaction === null ? reaction : Math.min(stats.bestReaction, reaction),
-    },
-    event: emit(r, 'hit', r.spit.spitter),
-  };
+/** Hit only when the whole cap is inside the target, not touching its line. */
+export function isHit(pos: Vec): boolean {
+  return Math.hypot(pos.x - TARGET.x, pos.y - TARGET.y) + CAP_R < TARGET_R;
 }
 
-export const accuracy = (s: Stats) => (s.spits ? Math.round((s.hits / s.spits) * 100) : 0);
-
-export function verdict(s: Stats): { title: string; message: string } {
-  const a = accuracy(s);
-  if (!s.spits) return { title: 'Quiet ride', message: 'Nobody spat this time.' };
-  if (a >= 90) return { title: 'Jutai Master', message: 'Not a single spitter escaped!' };
-  if (a >= 70) return { title: 'Shoe Sniper', message: 'Spitters fear your sandal.' };
-  if (a >= 50) return { title: 'Decent Slapper', message: 'Half of them got what they deserved.' };
-  if (a >= 30) return { title: 'Sleepy Sandal', message: 'Wake up, the road is full of spitters!' };
-  return { title: 'Too slow!', message: 'Your shoe stayed in your bag.' };
+/** Score the active player's flick, then end the game or pass the turn with a fresh cap. */
+export function applyResult(state: GameState, hit: boolean): GameState {
+  const players = state.players.map((p, i) =>
+    i === state.active ? { ...p, hits: p.hits + (hit ? 1 : 0), flicks: p.flicks + 1 } : p
+  );
+  if (players[state.active].hits >= state.targetScore) {
+    return { ...state, players, lastResult: null, status: 'results' };
+  }
+  const active = (state.active + 1) % players.length;
+  return { ...state, players, active, cap: restingCap(active), lastResult: null };
 }

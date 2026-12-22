@@ -2,7 +2,7 @@
 
 A digital version of the game in the reel (`docs/snapgram.io_j6pn76t1ztdd.mp4`): **Dots and Boxes, where a card decides how many lines you draw, and every box holds a cookie.**
 
-Status: draft for review. Nothing is built yet.
+Status: step 1 (the rules) is built. The screens are next.
 
 ## 1. What the reel shows
 
@@ -171,12 +171,14 @@ Winner, final ranking and cookie counts, each player's stack of cookies, biggest
 
 Keep the project setup and replace the game.
 
-| Keep | Change | Remove |
-|---|---|---|
-| React, TypeScript, Vite, Tailwind, Vitest | `App.tsx`: new screens | `Scene.tsx`, `Character.tsx` |
-| GitHub Pages workflow | `HomeScreen`, `GameScreen`, `ResultScreen`: rewrite. New `SetupScreen`, `HighCardScreen` | Old `engine.ts` and its tests |
-| `Confetti.tsx`, `InstallPrompt.tsx` | `storage.ts`, `shareCard.ts`: new data and text | Jutai animations in `index.css` |
-| Offline support in `sw.js` | Name, icons, manifest, page tags, README, `sw.js` cache name | |
+| Kept from Jutai | Still to change |
+|---|---|
+| React, TypeScript, Vite, Tailwind, Vitest | `App.tsx` is a placeholder until step 2 |
+| GitHub Pages workflow | Icons, manifest, page tags, package name |
+| `Confetti.tsx`, `InstallPrompt.tsx` | `sw.js` cache name |
+| Offline support in `sw.js` | |
+
+The Jutai screens, rules and documents have been removed. They are still in git history, including the old share card code, which is a useful starting point for step 5.
 
 No new runtime packages are needed. The board is a single SVG.
 
@@ -218,7 +220,7 @@ The rules are plain functions with no React, timers or hidden randomness (the ra
 Each step leaves something that works.
 
 1. **Rules.** `board.ts`, `deck.ts`, `engine.ts` with tests. *Done when:* the reel's 13 cards replay to a finished board with 49 lines and 20 squares, and tests cover one line closing two squares, the turn passing after a square is closed, a card bigger than the lines left, illegal lines, a draw, high card with a tie, the rematch starter, and full games for every player count and board size.
-2. **Playable board.** Remove the Jutai screens, add setup, high card, the SVG board, cards and scores. *Done when:* 2, 3 and 4 people can finish a game on a phone at every board size.
+2. **Playable board.** Add setup, high card, the SVG board, cards and scores. *Done when:* 2, 3 and 4 people can finish a game on a phone at every board size.
 3. **Computer player.** *Done when:* Normal beats Easy in at least 95 of 100 simulated games.
 4. **Feel.** Card flip, marker lines, flying cookies, counting, sounds, vibration, result screen.
 5. **Release.** Name, icons, manifest, share card, README, offline check. *Done when:* build, typecheck, lint and tests pass, it works offline, and it has been played on a real iPhone and Android phone.

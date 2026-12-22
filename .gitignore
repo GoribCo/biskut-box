@@ -21,6 +21,3 @@ dist-ssr
 *.sln
 *.sw?
 .env
-
-# Reference video, kept on this computer only
-docs/*.mp4

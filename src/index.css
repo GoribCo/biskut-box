@@ -1,9 +1,11 @@
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Patrick+Hand&family=Nunito:wght@400;600;700;800&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 html,
@@ -14,161 +16,51 @@ body,
 
 body {
   margin: 0;
-  background: #1f1308;
   -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   overscroll-behavior: none;
-  touch-action: manipulation;
+}
+
+/* ---------- Glowing target ring ---------- */
+.target-glow {
+  animation: target-glow 1.8s ease-in-out infinite;
+}
+@keyframes target-glow {
+  0%, 100% { filter: drop-shadow(0 0 1px #efad1f); }
+  50% { filter: drop-shadow(0 0 4px #efad1f) drop-shadow(0 0 8px #f59e0b); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .target-glow { animation: none; filter: drop-shadow(0 0 3px #efad1f); }
+}
+
+/* Active player's name under their start circle; color is the player's colour */
+.name-glow {
+  animation: name-glow 1.4s ease-in-out infinite;
+}
+@keyframes name-glow {
+  0%, 100% { filter: drop-shadow(0 0 0.5px currentColor); }
+  50% { filter: drop-shadow(0 0 2.5px currentColor); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .name-glow { animation: none; filter: drop-shadow(0 0 1.5px currentColor); }
+}
+
+/* ---------- Custom scrollbar ---------- */
+.scroll-area {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+.scroll-area::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scroll-area::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.25);
+  border-radius: 9999px;
+}
+
+.no-select {
   user-select: none;
   -webkit-user-select: none;
-  -webkit-touch-callout: none;
-}
-
-/* Centered phone-like column on desktop; respects notch / home indicator on iOS. */
-.app-shell {
-  width: 100%;
-  max-width: 480px;
-  height: 100%;
-  margin: 0 auto;
-  position: relative;
-  overflow: hidden;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-    env(safe-area-inset-left);
-}
-
-/* ---------- Scene ---------- */
-@keyframes scroll-road {
-  to {
-    transform: translateY(80px);
-  }
-}
-@keyframes scroll-side {
-  to {
-    transform: translateY(240px);
-  }
-}
-@keyframes tread-up {
-  to {
-    transform: translateY(-12px);
-  }
-}
-@keyframes rattle {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(0.8px);
-  }
-}
-@keyframes arm-ext {
-  0%,
-  100% {
-    transform: scaleY(0.2);
-  }
-  28%,
-  60% {
-    transform: scaleY(1);
-  }
-  44% {
-    transform: scaleY(0.93);
-  }
-}
-@keyframes fist-ext {
-  0%,
-  100% {
-    transform: translateY(calc(var(--d) * -0.2));
-  }
-  28%,
-  60% {
-    transform: translateY(calc(var(--d) * -1));
-  }
-  44% {
-    transform: translateY(calc(var(--d) * -0.93));
-  }
-}
-@keyframes spit-fly {
-  0% {
-    transform: translateY(0) scale(0.6);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(-30px) scale(1.2);
-    opacity: 0;
-  }
-}
-@keyframes float-text {
-  0% {
-    transform: translateY(10px) scale(0.7);
-    opacity: 0;
-  }
-  20% {
-    transform: translateY(0) scale(1.1);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(-40px) scale(1);
-    opacity: 0;
-  }
-}
-@keyframes hit-shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  25% {
-    transform: translateX(-5px);
-  }
-  75% {
-    transform: translateX(5px);
-  }
-}
-
-/* "slightly faster" speed: road 0.3s per dash period (was 0.4s), roofs 1.2s (was 1.6s), tread 0.19s, rattle 0.16s */
-.scroll-road {
-  animation: scroll-road 0.3s linear infinite;
-}
-.scroll-side {
-  animation: scroll-side 1.2s linear infinite;
-}
-.tread {
-  /* top of a rolling tire moves forward (up the screen) relative to the auto */
-  animation: tread-up 0.19s linear infinite;
-}
-.rattle {
-  animation: rattle 0.16s ease-in-out infinite;
-}
-.arm-ext,
-.fist-ext {
-  animation-duration: 0.55s;
-  animation-timing-function: ease-out;
-  animation-fill-mode: both;
-}
-.arm-ext {
-  animation-name: arm-ext;
-}
-.fist-ext {
-  animation-name: fist-ext;
-}
-.char {
-  transition: transform 0.15s ease-out;
-}
-.spit-drop {
-  animation: spit-fly 0.5s ease-out infinite;
-}
-.float-text {
-  animation: float-text 0.9s ease-out both;
-}
-.hit-shake {
-  animation: hit-shake 0.25s ease-in-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .scroll-road,
-  .scroll-side,
-  .tread,
-  .rattle,
-  .spit-drop {
-    animation: none;
-  }
 }
