@@ -1,95 +1,125 @@
-import type { Cap, GameConfig, GameState, Player, Vec } from './types.ts';
-import {
-  CAP_R,
-  DEFAULT_TARGET,
-  MAX_DRAG,
-  MAX_PLAYERS,
-  MAX_TARGET,
-  MIN_DRAG,
-  MIN_PLAYERS,
-  MIN_TARGET,
-  PLAYER_COLORS,
-  POWER,
-  START_X,
-  START_Y,
-  TARGET,
-  TARGET_R,
-} from './constants.ts';
-
-let idCounter = 0;
-export function uid(prefix = 'id'): string {
-  idCounter += 1;
-  return `${prefix}-${idCounter}-${Math.random().toString(36).slice(2, 7)}`;
-}
+// The rules as plain functions: no React, no timers, and the random source is passed in.
+// A move that is not allowed returns the same game object, so a mis-tap changes nothing.
+import type { BoardSize, Game, GameConfig, HighCard, Player, Rng, SeatKind } from './types.ts';
+import { BOARD_SIZES, MAX_PLAYERS, MIN_PLAYERS } from './constants.ts';
+import { boxCount, boxesOfLine, lineCount, linesOfBox } from './board.ts';
+import { shuffledDeck, takeCard } from './deck.ts';
 
 export function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
 }
 
-export function defaultName(i: number): string {
-  return PLAYER_COLORS[i].name;
+export function defaultName(i: number, kind: SeatKind = 'human'): string {
+  return `${kind === 'human' ? 'Player' : 'Bot'} ${i + 1}`;
 }
 
 export function defaultConfig(): GameConfig {
-  return { playerNames: [defaultName(0), defaultName(1)], targetScore: DEFAULT_TARGET };
-}
-
-export function createPlayers(cfg: GameConfig): Player[] {
-  const count = clamp(cfg.playerNames.length, MIN_PLAYERS, MAX_PLAYERS);
-  return Array.from({ length: count }, (_, i) => ({
-    id: uid('p'),
-    name: cfg.playerNames[i]?.trim() || defaultName(i),
-    colorIndex: i,
-    hits: 0,
-    flicks: 0,
-  }));
-}
-
-/** Player 0 bottom centre, 1 top centre, then further seats left/right of centre on alternating sides. */
-export function startPos(playerIndex: number): Vec {
-  const bottom = playerIndex % 2 === 0;
-  const seat = Math.floor(playerIndex / 2);
-  // mirror the top row so each top seat faces its bottom counterpart diagonally
-  const x = bottom ? START_X[seat] : 100 - START_X[seat];
-  return { x, y: bottom ? START_Y.bottom : START_Y.top };
-}
-
-export function restingCap(playerIndex: number): Cap {
-  return { pos: startPos(playerIndex), vel: { x: 0, y: 0 }, moving: false };
-}
-
-export function newGame(cfg: GameConfig): GameState {
   return {
-    status: 'playing',
-    players: createPlayers(cfg),
-    active: 0,
-    cap: restingCap(0),
-    lastResult: null,
-    targetScore: clamp(cfg.targetScore, MIN_TARGET, MAX_TARGET),
+    seats: Array.from({ length: MIN_PLAYERS }, (_, i) => ({ name: defaultName(i), kind: 'human' as const })),
+    size: 'medium',
   };
 }
 
-/** Drag is pointer minus cap centre; the cap launches the opposite way. Null if too short (FR-9). */
-export function launchVelocity(drag: Vec): Vec | null {
-  const len = Math.hypot(drag.x, drag.y);
-  if (len < MIN_DRAG) return null;
-  const speed = POWER * Math.min(len, MAX_DRAG);
-  return { x: (-drag.x / len) * speed, y: (-drag.y / len) * speed };
+export function newGame(
+  playerCount: number = MIN_PLAYERS,
+  { rows, cols }: BoardSize = BOARD_SIZES.medium,
+  starter: Player = 0,
+  rng: Rng = Math.random
+): Game {
+  const count = clamp(playerCount, MIN_PLAYERS, MAX_PLAYERS);
+  const first = clamp(starter, 0, count - 1);
+  return {
+    rows,
+    cols,
+    playerCount: count,
+    lines: Array(lineCount({ rows, cols })).fill(null),
+    boxes: Array(boxCount({ rows, cols })).fill(null),
+    starter: first,
+    turn: first,
+    phase: 'draw',
+    card: null,
+    linesLeft: 0,
+    deck: shuffledDeck(rng),
+    turnLines: [],
+    turnWon: 0,
+    bestTurn: Array(count).fill(0),
+  };
 }
 
-/** Hit only when the whole cap is inside the target, not touching its line. */
-export function isHit(pos: Vec): boolean {
-  return Math.hypot(pos.x - TARGET.x, pos.y - TARGET.y) + CAP_R < TARGET_R;
+export function openLines(game: Game): number[] {
+  return game.lines.flatMap((owner, line) => (owner === null ? [line] : []));
 }
 
-/** Score the active player's flick, then end the game or pass the turn with a fresh cap. */
-export function applyResult(state: GameState, hit: boolean): GameState {
-  const players = state.players.map((p, i) =>
-    i === state.active ? { ...p, hits: p.hits + (hit ? 1 : 0), flicks: p.flicks + 1 } : p
-  );
-  if (players[state.active].hits >= state.targetScore) {
-    return { ...state, players, lastResult: null, status: 'results' };
+export function drawCard(game: Game, rng: Rng = Math.random): Game {
+  if (game.phase !== 'draw') return game;
+  const { card, deck } = takeCard(game.deck, rng);
+  // near the end a card can be bigger than the lines that are left
+  const linesLeft = Math.min(card, openLines(game).length);
+  return { ...game, phase: 'lines', card, deck, linesLeft, turnLines: [], turnWon: 0 };
+}
+
+export function drawLine(game: Game, line: number): Game {
+  if (game.phase !== 'lines' || game.lines[line] !== null) return game; // also rejects unknown lines
+  const lines = [...game.lines];
+  lines[line] = game.turn;
+
+  const closed = boxesOfLine(game, line).filter((b) => linesOfBox(game, b).every((l) => lines[l] !== null));
+  const boxes = game.boxes.map((owner, b) => (closed.includes(b) ? game.turn : owner));
+  const turnWon = game.turnWon + closed.length;
+
+  const next: Game = {
+    ...game,
+    lines,
+    boxes,
+    linesLeft: game.linesLeft - 1,
+    turnLines: [...game.turnLines, line],
+    turnWon,
+    bestTurn: game.bestTurn.map((n, p) => (p === game.turn ? Math.max(n, turnWon) : n)),
+  };
+  if (openLines(next).length === 0) return { ...next, phase: 'over' };
+  if (next.linesLeft > 0) return next;
+  // the turn always passes, even if a box was closed
+  return { ...next, phase: 'draw', card: null, turn: (game.turn + 1) % game.playerCount };
+}
+
+/** Cookies won by each player, in seat order. */
+export function scores(game: Game): number[] {
+  const totals: number[] = Array(game.playerCount).fill(0);
+  for (const owner of game.boxes) if (owner !== null) totals[owner]++;
+  return totals;
+}
+
+/** Players with the most cookies. More than one means a draw. Empty until the game is over. */
+export function winners(game: Game): Player[] {
+  if (game.phase !== 'over') return [];
+  const totals = scores(game);
+  const best = Math.max(...totals);
+  return totals.flatMap((s, player) => (s === best ? [player] : []));
+}
+
+/** Fewest cookies starts the rematch. If tied, whoever comes soonest after the last starter. */
+export function rematchStarter(game: Game): Player {
+  const totals = scores(game);
+  const fewest = Math.min(...totals);
+  let player = (game.starter + 1) % game.playerCount;
+  while (totals[player] !== fewest) player = (player + 1) % game.playerCount;
+  return player;
+}
+
+/** Everyone draws a card and the highest starts. Players tied for highest draw again. */
+export function drawHighCard(playerCount: number, rng: Rng = Math.random): HighCard {
+  let deck = shuffledDeck(rng);
+  let players: Player[] = Array.from({ length: playerCount }, (_, i) => i);
+  const rounds: HighCard['rounds'] = [];
+  while (players.length > 1) {
+    const round = players.map((player) => {
+      const taken = takeCard(deck, rng);
+      deck = taken.deck;
+      return { player, card: taken.card };
+    });
+    rounds.push(round);
+    const highest = Math.max(...round.map((d) => d.card));
+    players = round.filter((d) => d.card === highest).map((d) => d.player);
   }
-  const active = (state.active + 1) % players.length;
-  return { ...state, players, active, cap: restingCap(active), lastResult: null };
+  return { rounds, starter: players[0] };
 }

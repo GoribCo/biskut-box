@@ -1,9 +1,8 @@
-# Cap Flick
+# Biskut Box (বিস্কুট বক্স)
 
-A hot-seat bottle-cap flicking game for 2 to 6 players on one device, built with React, TypeScript, and Vite.
-Players take turns pressing on their cap, dragging back, and letting go to flick it at the big circle in the middle.
-A cap that stops with its centre inside the circle fills one of that player's score circles (6 to 12, default 6).
-The first player to fill all their circles wins. Full spec: `docs/srs.md`.
+Dots and Boxes with a twist: a card decides how many lines you draw, and every box holds a cookie.
+For 2 to 4 players sharing one device, with optional computer players. Built with React, TypeScript, and Vite.
+Full plan and rules: `docs/plan-biskut-box.md`.
 
 ## Local development
 
@@ -12,7 +11,7 @@ Use Node.js 22 and npm:
 ```sh
 npm ci
 npm run dev
-npm run check   # engine + physics self-check (Node 22.18+, no extra deps)
+npm run check   # rules, computer players and saved games self-check (Node 22.18+, no extra deps)
 ```
 
 ## Deploy to GitHub Pages
@@ -21,7 +20,7 @@ npm run check   # engine + physics self-check (Node 22.18+, no extra deps)
 2. Commit and push the workflow and accompanying changes to `main`.
 3. Open **Actions → Deploy to GitHub Pages** to monitor deployment. You can also run it manually using **Run workflow** on `main`.
 
-The expected site URL is https://goribco.github.io/cap-flick/.
+The site URL is https://goribco.github.io/<repository name>/.
 
 The workflow installs locked dependencies with `npm ci`, builds the app into `dist`, and deploys that artifact using the built-in `GITHUB_TOKEN`. No personal access token or repository secrets are required. Each push to `main` redeploys the site.
 
@@ -30,8 +29,8 @@ The build reads the base path from GitHub Pages configuration, so asset URLs wor
 To preview a production build under the current repository path:
 
 ```sh
-npm run build -- --base /cap-flick/
-npm run preview -- --base /cap-flick/
+npm run build -- --base /biskut-box/
+npm run preview -- --base /biskut-box/
 ```
 
-Open http://localhost:4173/cap-flick/.
+Open http://localhost:4173/biskut-box/.

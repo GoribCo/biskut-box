@@ -1,39 +1,117 @@
-import { LogOut, Target } from 'lucide-react';
-import type { GameState, Vec } from '@/game/types';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { LogOut } from 'lucide-react';
+import type { Game, Seat } from '@/game/types';
+import { scores } from '@/game/engine';
 import { Board } from './Board';
+import { Card } from './Card';
+import { CookieIcon } from './Cookie';
+import { FlyingCookie, type Flight } from './FlyingCookie';
+import { MuteButton } from './HomeScreen';
+import { ScoreBar } from './ScoreBar';
 
 interface GameBoardProps {
-  state: GameState;
-  onFlick: (drag: Vec) => void;
+  game: Game;
+  seats: Seat[];
+  muted: boolean;
+  onToggleMute: () => void;
+  onCard: () => void;
+  onLine: (line: number) => void;
   onQuit: () => void;
 }
 
-export function GameBoard({ state, onFlick, onQuit }: GameBoardProps) {
+export function GameBoard({ game, seats, muted, onToggleMute, onCard, onLine, onQuit }: GameBoardProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const boxesRef = useRef(game.boxes);
+  const [flights, setFlights] = useState<Flight[]>([]);
+  const land = useCallback((id: string) => setFlights((all) => all.filter((f) => f.id !== id)), []);
+
+  // send every newly won cookie to its winner's score
+  useLayoutEffect(() => {
+    const before = boxesRef.current;
+    boxesRef.current = game.boxes;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const won = game.boxes.flatMap((owner, box): Flight[] => {
+      if (owner === null || before[box] !== null) return [];
+      const from = rootRef.current?.querySelector(`[data-box="${box}"]`)?.getBoundingClientRect();
+      const to = rootRef.current?.querySelector(`[data-score="${owner}"]`)?.getBoundingClientRect();
+      return from && to ? [{ id: `${box}`, from, to }] : [];
+    });
+    if (won.length) setFlights((all) => [...all, ...won]);
+  }, [game.boxes]);
+
   const quit = () => {
     if (window.confirm('Quit this game?')) onQuit();
   };
 
+  const seat = seats[game.turn];
+  const human = seat.kind === 'human';
+  const over = game.phase === 'over';
+  const drawing = game.phase === 'draw';
+  const linesText = `${game.linesLeft} ${game.linesLeft === 1 ? 'line' : 'lines'} left`;
+  const message = over
+    ? 'All the cookies are gone!'
+    : drawing
+      ? human
+        ? 'Tap the card'
+        : 'Drawing a card…'
+      : linesText;
+
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-gradient-to-b from-felt-800 via-felt-900 to-felt-950">
-      <header className="flex items-center justify-between border-b border-white/10 bg-felt-950/70 px-3 py-2">
+    <div ref={rootRef} className="flex min-h-[var(--screen)] flex-col bg-gradient-to-b from-felt-800 via-felt-900 to-felt-950">
+      <header className="flex items-center justify-between border-b border-white/10 bg-felt-950/70 px-3 py-1.5">
         <div className="flex items-center gap-2 text-white">
-          <Target className="h-4 w-4 text-gold-300" />
-          <span className="font-display text-base font-bold">Cap Flick</span>
+          <CookieIcon bitten className="h-5 w-5" />
+          <span className="font-display text-base font-bold">Biskut Box</span>
         </div>
-        <button
-          onClick={quit}
-          className="flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-xs font-bold text-white transition hover:bg-white/20 active:scale-95"
-        >
-          <LogOut className="h-3.5 w-3.5" /> Quit
-        </button>
+        <div className="flex items-center gap-2">
+          <MuteButton muted={muted} onToggle={onToggleMute} />
+          <button
+            onClick={quit}
+            className="flex h-10 items-center gap-1.5 rounded-xl bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/20 active:scale-95"
+          >
+            <LogOut className="h-3.5 w-3.5" /> Quit
+          </button>
+        </div>
       </header>
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-3 px-3 py-3">
-        <p className="sr-only" aria-live="polite">
-          {state.players[state.active].name}'s turn
-        </p>
-        <Board state={state} onFlick={onFlick} />
+        <ScoreBar seats={seats} scores={scores(game)} active={over ? null : game.turn} />
+
+        <div className="play-area flex flex-1 flex-col items-center justify-evenly gap-3">
+          <div className="board-box" style={{ '--ratio': (game.cols * 20 + 14) / (game.rows * 20 + 14) } as React.CSSProperties}>
+            <Board game={game} canPlay={human && game.phase === 'lines'} onLine={onLine} />
+          </div>
+
+          <div className="flex flex-col items-center gap-2" style={{ width: 'var(--side)' }}>
+            <p aria-live="polite" className="text-center text-white">
+              <span className="block max-w-full truncate font-display text-lg font-bold">
+                {over ? 'Game over' : `${seat.name}'s turn`}
+              </span>
+              <span className="block text-sm font-bold text-gold-200">{message}</span>
+            </p>
+            <button
+              onClick={onCard}
+              disabled={!drawing || !human}
+              aria-label={game.card === null ? 'Draw a card' : `Card ${game.card}`}
+              className={`rounded-xl ${drawing && human ? 'animate-glow transition active:scale-95' : ''}`}
+            >
+              <Card key={game.card === null ? 'back' : 'front'} value={game.card} className="w-[4.75rem]" />
+            </button>
+            <span className="flex h-3 gap-1.5" aria-hidden="true">
+              {Array.from({ length: over || drawing ? 0 : game.turnLines.length + game.linesLeft }, (_, i) => (
+                <span
+                  key={i}
+                  className={`h-3 w-3 rounded-full border-2 border-gold-300 ${i < game.turnLines.length ? 'bg-gold-300' : ''}`}
+                />
+              ))}
+            </span>
+          </div>
+        </div>
       </main>
+
+      {flights.map((f) => (
+        <FlyingCookie key={f.id} flight={f} onDone={land} />
+      ))}
     </div>
   );
 }

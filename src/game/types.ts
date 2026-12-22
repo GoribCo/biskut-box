@@ -1,38 +1,56 @@
-export type GameStatus = 'home' | 'setup' | 'playing' | 'results';
+export type GameStatus = 'home' | 'setup' | 'highcard' | 'playing' | 'results';
 
-export interface Vec {
-  x: number;
-  y: number;
-}
+/** Seat number, 0 to playerCount - 1. */
+export type Player = number;
 
-export interface Player {
-  id: string;
+/** Who sits in a seat: a person, or a computer of some strength. */
+export type SeatKind = 'human' | 'easy' | 'normal';
+
+export interface Seat {
   name: string;
-  colorIndex: number;
-  hits: number;
-  flicks: number;
+  kind: SeatKind;
 }
 
-export interface Cap {
-  pos: Vec;
-  vel: Vec;
-  moving: boolean;
+export interface BoardSize {
+  rows: number;
+  cols: number;
 }
 
-export interface GameState {
-  status: GameStatus;
-  players: Player[];
-  /** Index of the player whose turn it is. */
-  active: number;
-  /** The active player's cap. Other caps rest at their start circles. */
-  cap: Cap;
-  /** Set while the result of the last flick is shown, null otherwise. */
-  lastResult: 'hit' | 'miss' | null;
-  targetScore: number;
-}
+export type BoardSizeName = 'small' | 'medium' | 'large';
 
 export interface GameConfig {
-  /** One name per player; its length is the player count. */
-  playerNames: string[];
-  targetScore: number;
+  /** One entry per player; its length is the player count. */
+  seats: Seat[];
+  size: BoardSizeName;
 }
+
+export interface Game extends BoardSize {
+  playerCount: number;
+  /** Who drew each line, null while open. */
+  lines: (Player | null)[];
+  /** Who won each cookie, null while it is still there. */
+  boxes: (Player | null)[];
+  starter: Player;
+  turn: Player;
+  phase: 'draw' | 'lines' | 'over';
+  /** The current card, null until one is drawn. */
+  card: number | null;
+  /** Lines the current player still has to draw. */
+  linesLeft: number;
+  deck: number[];
+  /** Lines of the turn being played, or of the last turn while waiting for a card. */
+  turnLines: number[];
+  /** Cookies won in that turn. */
+  turnWon: number;
+  /** Most cookies each player won in one turn. */
+  bestTurn: number[];
+}
+
+export interface HighCard {
+  /** More than one round means there was a tie. */
+  rounds: { player: Player; card: number }[][];
+  starter: Player;
+}
+
+/** Returns 0 <= n < 1, like Math.random. */
+export type Rng = () => number;

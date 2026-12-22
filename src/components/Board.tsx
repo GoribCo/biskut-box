@@ -1,186 +1,161 @@
 import { useRef, useState } from 'react';
-import type { GameState, Vec } from '@/game/types';
-import {
-  BOARD_H,
-  BOARD_W,
-  CAP_R,
-  MAX_DRAG,
-  START_R,
-  TARGET,
-  TARGET_R,
-  playerColor,
-} from '@/game/constants';
-import { startPos } from '@/game/engine';
+import type { Game } from '@/game/types';
+import { playerStyle } from '@/game/constants';
+import { lineAt, linePlace } from '@/game/board';
+import { CookieShape } from './Cookie';
+import { MarkShape } from './Mark';
 
 interface BoardProps {
-  state: GameState;
-  onFlick: (drag: Vec) => void;
+  game: Game;
+  /** False while a computer plays or a card has to be drawn first. */
+  canPlay: boolean;
+  onLine: (line: number) => void;
 }
 
-const SLOT_R = 3;
-const SLOT_TOP = 36;
-const SLOT_BOTTOM = 142;
+const CELL = 20;
+const PAD = 7;
 
-/** Score column x: even players along the left edge, odd along the right, inward per extra seat. */
-function columnX(i: number) {
-  const k = Math.floor(i / 2);
-  return i % 2 === 0 ? 4.5 + k * 7.5 : BOARD_W - 4.5 - k * 7.5;
+/** Slightly bent like a marker line. The bend depends only on the line, so it never moves. */
+function linePath(game: Game, line: number) {
+  const { row, col, across } = linePlace(game, line);
+  const x = col * CELL;
+  const y = row * CELL;
+  const bend = (((line * 37) % 11) / 10 - 0.5) * 1.8;
+  return across
+    ? `M ${x} ${y} Q ${x + CELL / 2} ${y + bend} ${x + CELL} ${y}`
+    : `M ${x} ${y} Q ${x + bend} ${y + CELL / 2} ${x} ${y + CELL}`;
 }
 
-/** Slot j's y; bottom players fill from the bottom, top players from the top. */
-function slotY(i: number, j: number, n: number) {
-  const y = SLOT_TOP + ((SLOT_BOTTOM - SLOT_TOP) * j) / (n - 1);
-  return i % 2 === 0 ? SLOT_BOTTOM + SLOT_TOP - y : y;
-}
-
-export function Board({ state, onFlick }: BoardProps) {
+export function Board({ game, canPlay, onLine }: BoardProps) {
   const svgRef = useRef<SVGSVGElement>(null);
-  const [drag, setDrag] = useState<Vec | null>(null);
-  const { players, active, cap, lastResult, targetScore } = state;
-  const canFlick = !cap.moving && lastResult === null;
+  const [aim, setAim] = useState<number | null>(null);
+  const { rows, cols, lines, boxes, turnLines } = game;
+  const width = cols * CELL + PAD * 2;
+  const height = rows * CELL + PAD * 2;
+  const colour = playerStyle(game.turn).solid;
+  const lastLine = turnLines.length ? turnLines[turnLines.length - 1] : null;
 
-  const toBoard = (e: React.PointerEvent): Vec => {
+  const aimAt = (e: React.PointerEvent): number | null => {
     const m = svgRef.current?.getScreenCTM()?.inverse();
-    if (!m) return cap.pos;
+    if (!canPlay || !m) return null;
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m);
-    return { x: p.x, y: p.y };
-  };
-  const dragFrom = (e: React.PointerEvent): Vec => {
-    const p = toBoard(e);
-    return { x: p.x - cap.pos.x, y: p.y - cap.pos.y };
-  };
-
-  const onDown = (e: React.PointerEvent<SVGCircleElement>) => {
-    if (!canFlick) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setDrag({ x: 0, y: 0 });
-  };
-  const onMove = (e: React.PointerEvent) => {
-    if (drag) setDrag(dragFrom(e));
+    return lineAt(game, lines, p.x / CELL, p.y / CELL);
   };
   const onUp = (e: React.PointerEvent) => {
-    if (!drag) return;
-    setDrag(null);
-    onFlick(dragFrom(e));
+    const line = aimAt(e);
+    setAim(null);
+    if (line !== null) onLine(line);
   };
 
-  // aim line: opposite the drag, length shows power
-  const dragLen = drag ? Math.hypot(drag.x, drag.y) : 0;
-  const aimLen = Math.min(dragLen, MAX_DRAG) * 1.5;
-  const aimEnd =
-    drag && dragLen > 0
-      ? { x: cap.pos.x - (drag.x / dragLen) * aimLen, y: cap.pos.y - (drag.y / dragLen) * aimLen }
-      : null;
-  const activeColor = playerColor(players[active].colorIndex).solid;
+  const describe = (line: number) => {
+    const { row, col, across } = linePlace(game, line);
+    return `${across ? 'Across' : 'Down'} from dot ${col + 1} in row ${row + 1}`;
+  };
 
   return (
-    <div className="mx-auto" style={{ width: 'min(100%, calc((100dvh - 4.5rem) * 0.5618))' }}>
-      <svg
-        ref={svgRef}
-        viewBox={`0 0 ${BOARD_W} ${BOARD_H}`}
-        className="block w-full rounded-2xl shadow-[0_18px_40px_rgba(0,0,0,0.35)] no-select"
-        style={{ touchAction: 'none' }}
-        role="img"
-        aria-label={`Board. ${players.map((p) => `${p.name} ${p.hits} of ${targetScore}`).join(', ')}`}
-      >
-        <rect width={BOARD_W} height={BOARD_H} rx={3} fill="#fdfcf8" />
-        <circle cx={TARGET.x} cy={TARGET.y} r={TARGET_R} fill="none" stroke="#efad1f" strokeWidth={1.2} className="target-glow" />
+    <svg
+      ref={svgRef}
+      viewBox={`${-PAD} ${-PAD} ${width} ${height}`}
+      className="block w-full rounded-2xl shadow-[0_18px_40px_rgba(0,0,0,0.35)] no-select"
+      style={{ touchAction: 'none', cursor: canPlay ? 'pointer' : 'default' }}
+      role="group"
+      aria-label={`Board, ${boxes.filter((b) => b === null).length} cookies left`}
+      onPointerDown={(e) => setAim(aimAt(e))}
+      onPointerMove={(e) => setAim(aimAt(e))}
+      onPointerUp={onUp}
+      onPointerLeave={() => setAim(null)}
+      onPointerCancel={() => setAim(null)}
+    >
+      <rect x={-PAD} y={-PAD} width={width} height={height} fill="#fdfcf8" />
 
-        {players.map((p, i) => {
-          const color = playerColor(p.colorIndex).solid;
-          const s = startPos(i);
-          return (
-            <g key={p.id}>
-              <circle
-                cx={s.x}
-                cy={s.y}
-                r={START_R}
-                fill="none"
-                stroke={color}
-                strokeWidth={i === active ? 1 : 0.5}
-                opacity={i === active ? 1 : 0.5}
-              />
-              {Array.from({ length: targetScore }, (_, j) => (
-                <circle
-                  key={j}
-                  cx={columnX(i)}
-                  cy={slotY(i, j, targetScore)}
-                  r={SLOT_R}
-                  fill={j < p.hits ? color : 'none'}
-                  stroke={color}
-                  strokeWidth={0.4}
-                  className={j === p.hits - 1 ? 'animate-popIn' : undefined}
-                  style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
-                />
-              ))}
-              {i !== active && (
-                <circle cx={s.x} cy={s.y} r={CAP_R} fill={color} opacity={0.4} />
-              )}
-              {/* top-row players sit across the phone: put their name on their side, facing them */}
-              <text
-                x={s.x}
-                y={i % 2 === 0 ? s.y + START_R + 5 : s.y - START_R - 5}
-                transform={i % 2 === 0 ? undefined : `rotate(180 ${s.x} ${s.y - START_R - 5})`}
-                textAnchor="middle"
-                fontSize={i === active ? 4.4 : 3.6}
-                fontWeight={i === active ? 800 : 600}
-                fill={i === active ? color : '#64748b'}
-                className={i === active ? 'name-glow font-display' : 'font-display'}
-                style={{ color }}
-              >
-                {/* shortcut: names cut at 8 chars so side-by-side seats do not overlap */}
-                {p.name.length > 8 ? `${p.name.slice(0, 7)}…` : p.name}
-              </text>
-            </g>
-          );
-        })}
-
-        {aimEnd && (
-          <line
-            x1={cap.pos.x}
-            y1={cap.pos.y}
-            x2={aimEnd.x}
-            y2={aimEnd.y}
-            stroke={activeColor}
-            strokeWidth={0.8}
-            strokeDasharray="2 1.5"
-            strokeLinecap="round"
-          />
-        )}
-
-        <circle cx={cap.pos.x} cy={cap.pos.y} r={CAP_R} fill={activeColor} stroke="#fff" strokeWidth={0.8} />
-        {/* bigger invisible grab area for fingers */}
-        <circle
-          cx={cap.pos.x}
-          cy={cap.pos.y}
-          r={CAP_R * 2.5}
-          fill="transparent"
-          style={{ cursor: canFlick ? 'grab' : 'default' }}
-          onPointerDown={onDown}
-          onPointerMove={onMove}
-          onPointerUp={onUp}
-          onPointerCancel={() => setDrag(null)}
-        />
-
-        {lastResult && (
-          // face the player who flicked: top-row players see it rotated on their side of the target
-          <g transform={active % 2 === 1 ? `rotate(180 ${TARGET.x} ${TARGET.y})` : undefined}>
-          <text
-            key={`${state.players[active].flicks}-${lastResult}`}
-            x={TARGET.x}
-            y={TARGET.y - TARGET_R - 4}
-            textAnchor="middle"
-            fontSize={9}
-            fontWeight={800}
-            fill={lastResult === 'hit' ? '#16a34a' : '#64748b'}
-            className="font-display animate-popIn"
-            style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
-          >
-            {lastResult === 'hit' ? 'Hit!' : 'Miss'}
-          </text>
+      {boxes.map((owner, box) => {
+        const x = (box % cols) * CELL + CELL / 2;
+        const y = Math.floor(box / cols) * CELL + CELL / 2;
+        return (
+          <g key={box} transform={`translate(${x} ${y})`} data-box={box}>
+            {/* keeps the measured size the same with or without the cookie */}
+            <rect x={-8} y={-8} width={16} height={16} fill="transparent" />
+            {owner === null ? (
+              <g transform="scale(0.82)">
+                <CookieShape />
+              </g>
+            ) : (
+              <g className="animate-popIn" style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
+                <MarkShape player={owner} />
+              </g>
+            )}
           </g>
-        )}
-      </svg>
-    </div>
+        );
+      })}
+
+      {lines.map((owner, line) => {
+        const path = linePath(game, line);
+        const open = owner === null;
+        return (
+          <g
+            key={line}
+            role="button"
+            aria-label={open ? describe(line) : `${describe(line)}, drawn`}
+            aria-disabled={!open || !canPlay}
+            tabIndex={open && canPlay ? 0 : -1}
+            className="board-line"
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' && e.key !== ' ') return;
+              e.preventDefault();
+              if (canPlay && open) onLine(line);
+            }}
+          >
+            {open ? (
+              <path
+                d={path}
+                fill="none"
+                stroke={line === aim ? colour : '#94a3b8'}
+                strokeWidth={line === aim ? 1.6 : 0.5}
+                strokeDasharray={line === aim ? undefined : '1 1.6'}
+                strokeLinecap="round"
+                opacity={line === aim ? 0.55 : canPlay ? 0.9 : 0}
+              />
+            ) : (
+              <path
+                d={path}
+                pathLength={1}
+                fill="none"
+                stroke={playerStyle(owner).solid}
+                strokeWidth={turnLines.includes(line) ? 1.9 : 1.3}
+                strokeLinecap="round"
+                className={line === lastLine ? 'draw-line' : undefined}
+              />
+            )}
+          </g>
+        );
+      })}
+
+      {Array.from({ length: (rows + 1) * (cols + 1) }, (_, i) => (
+        <circle key={i} cx={(i % (cols + 1)) * CELL} cy={Math.floor(i / (cols + 1)) * CELL} r={1.3} fill="#1f2937" />
+      ))}
+
+      {/* counting aloud: 1, 2, 3… */}
+      {lastLine !== null &&
+        (() => {
+          const { row, col, across } = linePlace(game, lastLine);
+          return (
+            <text
+              key={`${lastLine}`}
+              x={(col + (across ? 0.5 : 0)) * CELL}
+              y={(row + (across ? 0 : 0.5)) * CELL + 3}
+              textAnchor="middle"
+              fontSize={11}
+              fill={playerStyle(lines[lastLine] ?? 0).solid}
+              stroke="#fdfcf8"
+              strokeWidth={2}
+              paintOrder="stroke"
+              className="count-pop font-hand"
+              aria-hidden="true"
+            >
+              {turnLines.length}
+            </text>
+          );
+        })()}
+    </svg>
   );
 }

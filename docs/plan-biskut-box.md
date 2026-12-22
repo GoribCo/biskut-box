@@ -2,7 +2,7 @@
 
 A digital version of the game in the reel (`docs/snapgram.io_j6pn76t1ztdd.mp4`): **Dots and Boxes, where a card decides how many lines you draw, and every box holds a cookie.**
 
-Status: step 1 (the rules) is built. The screens are next.
+Status: steps 1 to 4 are built, and most of step 5. See "Build steps" for what is left.
 
 ## 1. What the reel shows
 
@@ -103,7 +103,7 @@ About one game in five is a draw. If that feels too common in playtesting, add a
 - **2 to 4 players on one phone**, taking turns. The default is 2, as in the reel.
 - **Three board sizes.** The default is 4 × 5.
 - **Our own card design**, numbered 1 to 6.
-- **Computer players**: any seat except the first can be a computer. Easy (random lines) and Normal (closes the cheapest square, otherwise avoids setting one up).
+- **Computer players**: any seat except the first can be a computer. Easy bot (random lines) and Normal bot (closes the cheapest square, otherwise avoids setting one up).
 - Screens: Home, Setup, High card, Game, Result.
 - Sound effects with a mute button, and vibration where supported.
 - Works offline, installs to the home screen, deploys to GitHub Pages.
@@ -117,7 +117,7 @@ About one game in five is a draw. If that feels too common in playtesting, add a
 ## 4. Screens
 
 ### Home
-Title, **Play**, a three-step "How to play", mute.
+Title, **New Game**, **Continue** when a game was left unfinished, a three-step "How to play", mute.
 
 ### Setup
 - **Players:** 2, 3 or 4. Each seat has a name and is a person or a computer (Easy or Normal).
@@ -169,29 +169,29 @@ Winner, final ranking and cookie counts, each player's stack of cookies, biggest
 
 ## 6. Technical plan
 
-Keep the project setup and replace the game.
+Built on the Cap Flick codebase, keeping its features and style:
 
-| Kept from Jutai | Still to change |
-|---|---|
-| React, TypeScript, Vite, Tailwind, Vitest | `App.tsx` is a placeholder until step 2 |
-| GitHub Pages workflow | Icons, manifest, page tags, package name |
-| `Confetti.tsx`, `InstallPrompt.tsx` | `sw.js` cache name |
-| Offline support in `sw.js` | |
+- **Full screen** when a game starts, and back to normal on Setup and Home. iPhone Safari does not allow this in the browser, so there it works when the game is opened from the home screen icon.
+- The Home, Setup, Game, Results flow, with quit confirmation and confetti.
+- The green table look, shared colours and fonts, and reduced-motion support.
+- `npm run check`, a self-check script that needs no test library.
 
-The Jutai screens, rules and documents have been removed. They are still in git history, including the old share card code, which is a useful starting point for step 5.
+Added for Biskut Box: home screen icon and offline play (`public/`), sounds, saved settings, and Continue.
 
 No new runtime packages are needed. The board is a single SVG.
 
 ### Files
 ```
-src/game/board.ts      squares, lines, which lines surround which square
-src/game/engine.ts     rules: newGame, drawCard, drawLine
-src/game/deck.ts       shuffle and draw
-src/game/ai.ts         Easy and Normal computer players
-src/game/storage.ts    settings, win counts, unfinished game
-src/components/Board.tsx, Card.tsx, ScoreBar.tsx
-src/components/HomeScreen.tsx, SetupScreen.tsx, HighCardScreen.tsx,
-               GameScreen.tsx, ResultScreen.tsx
+src/game/types.ts, constants.ts   shared types, sizes, player colours, timings
+src/game/board.ts                 lines and squares, and which line a tap means
+src/game/deck.ts                  shuffle and draw
+src/game/engine.ts                the rules
+src/game/ai.ts                    Easy and Normal bots
+src/game/storage.ts               settings, mute, unfinished game
+src/game/sound.ts, share.ts       sounds and vibration, ranking and share text
+src/components/*Screen.tsx, GameSetup.tsx, GameBoard.tsx, GameResults.tsx   screens
+src/components/Board.tsx, Card.tsx, Cookie.tsx, Mark.tsx, ScoreBar.tsx, FlyingCookie.tsx
+scripts/check-engine.ts           all rule checks (npm run check)
 ```
 
 ### Game state
@@ -210,6 +210,9 @@ interface Game {
   card: number | null;
   linesLeft: number;
   deck: number[];
+  turnLines: number[];             // lines of the current or last turn
+  turnWon: number;                 // cookies won in that turn
+  bestTurn: number[];              // biggest single turn per player
 }
 ```
 
@@ -219,13 +222,18 @@ The rules are plain functions with no React, timers or hidden randomness (the ra
 
 Each step leaves something that works.
 
-1. **Rules.** `board.ts`, `deck.ts`, `engine.ts` with tests. *Done when:* the reel's 13 cards replay to a finished board with 49 lines and 20 squares, and tests cover one line closing two squares, the turn passing after a square is closed, a card bigger than the lines left, illegal lines, a draw, high card with a tie, the rematch starter, and full games for every player count and board size.
-2. **Playable board.** Add setup, high card, the SVG board, cards and scores. *Done when:* 2, 3 and 4 people can finish a game on a phone at every board size.
-3. **Computer player.** *Done when:* Normal beats Easy in at least 95 of 100 simulated games.
-4. **Feel.** Card flip, marker lines, flying cookies, counting, sounds, vibration, result screen.
-5. **Release.** Name, icons, manifest, share card, README, offline check. *Done when:* build, typecheck, lint and tests pass, it works offline, and it has been played on a real iPhone and Android phone.
+- [x] 1. **Rules**, with checks. The reel's 13 turns replay line by line to the same final board and 12 to 8 score.
+- [x] 2. **Playable board.** Setup, high card, board, cards and scores. Played to the end with 2, 3 and 4 players on every board size at phone size.
+- [x] 3. **Computer players.** Normal beat Easy in 100 of 100 simulated games (target: 95).
+- [x] 4. **Feel.** Card flip, marker lines, flying cookies, counting, sounds, vibration, results.
+- [ ] 5. **Release.**
+  - [x] Name, icons, manifest, README, offline play.
+  - [x] Share the result as text. A picture card can come later.
+  - [ ] Play it on a real iPhone and a real Android phone.
+  - [ ] Check that no other game or app uses the name.
+  - [ ] Choose the repository and deploy.
 
-Playtest with real people after step 2, before spending time on polish. Watch for mis-taps, slow turns and too many draws.
+Playtest with real people before release. Watch for mis-taps, slow turns and too many draws.
 
 ## 8. Risks
 
@@ -250,4 +258,4 @@ Playtest with real people after step 2, before spending time on polish. Watch fo
 1. **Limits?** Up to 4 players and three board sizes, or more?
 2. **Online?** One phone plus computer players, or online from the start? Online needs a server and makes the project much larger.
 3. **Language?** English, Bangla, or both?
-4. **Old game?** Replace Jutai in this repository (it stays in git history), or start a new repository? Replacing it means the current GitHub Pages site will show the new game once this reaches `main`.
+4. **Repository?** The code still points to the `jutai` repository on GitHub. Merging to `main` there replaces the live Jutai page.
