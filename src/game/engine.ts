@@ -53,9 +53,22 @@ export function openLines(game: Game): number[] {
 export function drawCard(game: Game, rng: Rng = Math.random): Game {
   if (game.phase !== 'draw') return game;
   const { card, deck } = takeCard(game.deck, rng);
-  // near the end a card can be bigger than the lines that are left
-  const linesLeft = Math.min(card, openLines(game).length);
-  return { ...game, phase: 'lines', card, deck, linesLeft, turnLines: [], turnWon: 0 };
+  const drawn = { ...game, card, deck, turnLines: [], turnWon: 0 };
+  // near the end only a card up to the number of lines left is accepted
+  if (card > openLines(game).length) return { ...drawn, phase: 'toobig', linesLeft: 0 };
+  return { ...drawn, phase: 'lines', linesLeft: card };
+}
+
+const nextTurn = (game: Game): Game => ({
+  ...game,
+  phase: 'draw',
+  card: null,
+  turn: (game.turn + 1) % game.playerCount,
+});
+
+/** After a card that is too big: nothing is drawn and the next player tries. */
+export function passTurn(game: Game): Game {
+  return game.phase === 'toobig' ? nextTurn(game) : game;
 }
 
 export function drawLine(game: Game, line: number): Game {
@@ -79,7 +92,7 @@ export function drawLine(game: Game, line: number): Game {
   if (openLines(next).length === 0) return { ...next, phase: 'over' };
   if (next.linesLeft > 0) return next;
   // the turn always passes, even if a box was closed
-  return { ...next, phase: 'draw', card: null, turn: (game.turn + 1) % game.playerCount };
+  return nextTurn(next);
 }
 
 /** Cookies won by each player, in seat order. */

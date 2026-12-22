@@ -16,6 +16,7 @@ export const COPIES = 4;
 /** Pauses, ms. */
 export const COMPUTER_CARD_MS = 900;
 export const COMPUTER_LINE_MS = 650;
+export const TOO_BIG_MS = 2200;
 export const GAME_OVER_MS = 1800;
 
 export type MarkName = 'circle' | 'cross' | 'triangle' | 'star';

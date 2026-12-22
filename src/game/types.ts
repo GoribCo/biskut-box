@@ -32,7 +32,8 @@ export interface Game extends BoardSize {
   boxes: (Player | null)[];
   starter: Player;
   turn: Player;
-  phase: 'draw' | 'lines' | 'over';
+  /** 'toobig': the card is higher than the lines left, so the turn is about to pass. */
+  phase: 'draw' | 'lines' | 'toobig' | 'over';
   /** The current card, null until one is drawn. */
   card: number | null;
   /** Lines the current player still has to draw. */

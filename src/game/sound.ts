@@ -37,7 +37,10 @@ export function playSound(name: SoundName, step = 1) {
     ctx ??= new AudioContext();
     void ctx.resume();
     const at = ctx.currentTime;
-    if (name === 'card') noise(ctx, at, 0.12, 1800, 0.5);
+    if (name === 'card') {
+      noise(ctx, at, 0.16, 2600, 0.25); // sliding off the deck
+      noise(ctx, at + 0.3, 0.05, 1200, 0.9); // landing face up
+    }
     if (name === 'line') {
       noise(ctx, at, 0.1, 3200, 0.12);
       tone(ctx, at, 330 * 2 ** ((step * 2) / 12), 0.14, 'triangle', 0.18);

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, Play } from 'lucide-react';
 import type { HighCard, Seat } from '@/game/types';
 import { COMPUTER_CARD_MS } from '@/game/constants';
-import { Card } from './Card';
+import { FlipCard } from './Card';
 import { MarkBadge } from './Mark';
 
 interface HighCardScreenProps {
@@ -13,7 +13,7 @@ interface HighCardScreenProps {
   onStart: () => void;
 }
 
-/** Everyone turns over a card; the highest starts. Tied players go again. */
+/** Everyone flips a card; the highest starts. Tied players go again. */
 export function HighCardScreen({ seats, highCard, onFlip, onCancel, onStart }: HighCardScreenProps) {
   const [roundNo, setRoundNo] = useState(0);
   const [shown, setShown] = useState(0);
@@ -43,7 +43,7 @@ export function HighCardScreen({ seats, highCard, onFlip, onCancel, onStart }: H
     ? `${seats[highCard.starter].name} starts!`
     : allShown
       ? "It's a tie! Draw again."
-      : `${seats[next!].name}, turn over a card`;
+      : `${seats[next!].name}, flip a card`;
 
   return (
     <div className="flex min-h-[var(--screen)] flex-col items-center gap-6 bg-gradient-to-b from-felt-800 via-felt-900 to-felt-950 px-4 py-6 text-white">
@@ -54,27 +54,26 @@ export function HighCardScreen({ seats, highCard, onFlip, onCancel, onStart }: H
         >
           <ArrowLeft className="h-4 w-4" /> Back
         </button>
-        <h1 className="font-display text-2xl font-bold">High card starts</h1>
-        <span className="w-16" />
+        <h1 className="whitespace-nowrap font-display text-xl font-bold min-[360px]:text-2xl">High card starts</h1>
+        <span className="w-4 min-[360px]:w-16" />
       </header>
 
-      <div className="flex flex-1 flex-col items-center justify-center gap-8">
-        <div className="flex flex-wrap items-start justify-center gap-x-5 gap-y-6">
+      <div className="flex flex-1 flex-col items-center justify-center gap-5">
+        <div className="flex flex-wrap items-start justify-center gap-x-3 gap-y-4">
           {round.map(({ player, card }, i) => {
             const isNext = i === shown;
             const won = allShown && card === highest;
             return (
-              <div key={`${roundNo}-${player}`} className="flex w-28 flex-col items-center gap-2">
-                <button
-                  onClick={flip}
-                  disabled={!isNext || computerNext}
-                  aria-label={i < shown ? `${seats[player].name} drew ${card}` : `Turn over a card for ${seats[player].name}`}
-                  className={`rounded-xl transition ${isNext ? 'animate-glow' : ''} ${won ? 'scale-110 ring-4 ring-gold-400' : ''} ${
-                    allShown && !won ? 'opacity-50' : ''
-                  }`}
-                >
-                  <Card key={i < shown ? 'front' : 'back'} value={i < shown ? card : null} className="w-24" />
-                </button>
+              <div key={`${roundNo}-${player}`} className="flex w-32 flex-col items-center gap-2">
+                <FlipCard
+                  value={i < shown ? card : null}
+                  canFlip={isNext && !computerNext}
+                  onFlip={flip}
+                  label={i < shown ? `${seats[player].name} drew ${card}` : `Flip a card for ${seats[player].name}`}
+                  className={`rounded-lg ${round.length > 2 ? 'w-[clamp(4.5rem,calc((var(--screen)-23.5rem)/2.8),7rem)]' : 'w-28'} transition ${isNext && !computerNext ? 'card-ready' : ''} ${
+                    won ? 'ring-4 ring-gold-400' : ''
+                  } ${allShown && !won ? 'opacity-50' : ''}`}
+                />
                 <span className="mt-1 flex max-w-full items-center gap-1.5 text-sm font-bold">
                   <MarkBadge player={player} className="h-6 w-6" />
                   <span className="truncate">{seats[player].name}</span>

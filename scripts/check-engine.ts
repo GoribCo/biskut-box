@@ -5,7 +5,7 @@ import { BOARD_SIZES } from '../src/game/constants.ts';
 import { boxCount, boxesOfLine, horizontal, lineAt, lineCount, linesOfBox, vertical } from '../src/game/board.ts';
 import { shuffledDeck, takeCard } from '../src/game/deck.ts';
 import {
-  defaultConfig, drawCard, drawHighCard, drawLine, newGame, openLines, rematchStarter, scores, winners,
+  defaultConfig, drawCard, drawHighCard, drawLine, newGame, openLines, passTurn, rematchStarter, scores, winners,
 } from '../src/game/engine.ts';
 import { chooseLine } from '../src/game/ai.ts';
 import { validConfig, validSave } from '../src/game/storage.ts';
@@ -107,9 +107,19 @@ const once = drawLine(drawn, 0);
 assert.equal(drawLine(once, 0), once); // already drawn
 assert.equal(drawn.lines[0], null); // earlier states are never changed
 
-// a card bigger than the lines left ends the game
-g = drawCard(withCards({ ...fresh, lines: fresh.lines.map((_, l) => (l < 47 ? 0 : null)) }, 6));
-assert.deepEqual([g.card, g.linesLeft], [6, 2]);
+// last stage, 2 lines left: a bigger card is refused and the turn passes, an equal or smaller one is played
+const ending = { ...fresh, lines: fresh.lines.map((_, l) => (l < 47 ? 0 : null)) };
+const refused = drawCard(withCards(ending, 3, 2));
+assert.deepEqual([refused.phase, refused.card, refused.linesLeft, refused.turn], ['toobig', 3, 0, 0]);
+assert.equal(drawLine(refused, 47), refused); // nothing can be drawn
+assert.equal(drawCard(refused), refused); // and no second card
+g = passTurn(refused);
+assert.deepEqual([g.phase, g.card, g.turn, openLines(g).length], ['draw', null, 1, 2]);
+assert.equal(passTurn(g), g); // only a refused card passes the turn
+g = drawCard(withCards(ending, 1));
+assert.deepEqual([g.phase, g.linesLeft], ['lines', 1]);
+g = drawCard(withCards(ending, 2));
+assert.deepEqual([g.phase, g.linesLeft], ['lines', 2]);
 g = play(g, [47, 48]);
 assert.equal(g.phase, 'over');
 assert.equal(drawCard(g), g);
@@ -154,9 +164,11 @@ function autoplay(kinds: Exclude<SeatKind, 'human'>[], board = size, seed = 0, s
   const rng = seeded(seed);
   let game = newGame(kinds.length, board, starter, rng);
   for (let steps = 0; game.phase !== 'over'; steps++) {
-    assert.ok(steps < 2 * lineCount(board), 'game does not end');
+    assert.ok(steps < 10 * lineCount(board), 'game does not end');
     const before = game.turn;
-    game = game.phase === 'draw' ? drawCard(game, rng) : drawLine(game, chooseLine(game, kinds[game.turn], rng));
+    if (game.phase === 'draw') game = drawCard(game, rng);
+    else if (game.phase === 'toobig') game = passTurn(game);
+    else game = drawLine(game, chooseLine(game, kinds[game.turn], rng));
     if (game.turn !== before) assert.equal(game.turn, (before + 1) % kinds.length);
   }
   assert.equal(openLines(game).length, 0);

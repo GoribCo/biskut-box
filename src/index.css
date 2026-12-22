@@ -30,7 +30,8 @@ body {
 /* ---------- Game screen: board and card stacked, side by side on a phone held sideways ---------- */
 .play-area {
   --side: 100%;
-  --room: calc(var(--screen) - 21.75rem);
+  --card: clamp(5rem, calc(var(--screen) * 0.155), 8.5rem);
+  --room: calc(var(--screen) - 15.75rem - var(--card) * 1.4);
 }
 .board-box {
   /* as wide as the screen allows, but never so tall that the card falls off it */
@@ -50,13 +51,53 @@ body {
 }
 
 /* ---------- Card ---------- */
-.card-flip {
-  animation: card-flip 0.45s ease-out both;
+.flip-card {
+  perspective: 700px;
 }
-@keyframes card-flip {
-  0% { transform: perspective(400px) rotateY(90deg) scale(1.1); }
-  60% { transform: perspective(400px) rotateY(-12deg) scale(1.08); }
-  100% { transform: perspective(400px) rotateY(0) scale(1); }
+.flip-inner {
+  transform-style: preserve-3d;
+  transition: transform 0.5s cubic-bezier(0.35, 0, 0.25, 1);
+  filter: none; /* a filter here would flatten the two sides */
+}
+.flip-inner.is-dragging {
+  transition: none;
+}
+.flip-side {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 8%;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+}
+.flip-front {
+  transform: rotateY(180deg);
+}
+/* picked up, turned over, put down */
+.card-lift {
+  transform-style: preserve-3d;
+  animation: card-lift 0.55s ease-in-out both;
+}
+@keyframes card-lift {
+  0% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-18px) scale(1.1); }
+  85% { transform: translateY(1px) scale(0.99); }
+  100% { transform: translateY(0) scale(1); }
+}
+/* nudges to show that the card can be turned over */
+.card-ready .flip-inner:not(.is-dragging) {
+  animation: card-ready 2.4s ease-in-out infinite;
+}
+@keyframes card-ready {
+  0%, 60%, 100% { transform: rotateY(0) translateY(0); }
+  72% { transform: rotateY(-16deg) translateY(-4px); }
+  86% { transform: rotateY(8deg) translateY(-2px); }
+}
+.card-refused {
+  animation: card-refused 0.45s ease-in-out 0.6s;
+}
+@keyframes card-refused {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-7px); }
+  40%, 80% { transform: translateX(7px); }
 }
 .sparkle {
   animation: sparkle 1s ease-in-out infinite alternate;
@@ -98,9 +139,10 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card-flip, .sparkle, .draw-line, .animate-popIn, .animate-bannerIn, .animate-slideInRight, .animate-floatUp {
+  .card-lift, .card-ready .flip-inner:not(.is-dragging), .card-refused, .sparkle, .draw-line, .animate-popIn, .animate-bannerIn, .animate-slideInRight, .animate-floatUp {
     animation: none;
   }
+  .flip-inner { transition: none; }
   .count-pop { animation: count-fade 0.8s linear both; }
   @keyframes count-fade {
     0%, 80% { opacity: 1; }

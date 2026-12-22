@@ -1,5 +1,5 @@
 import { Users, Play, Sparkles, Hand, RotateCcw, Volume2, VolumeX, LayoutGrid } from 'lucide-react';
-import { Card } from './Card';
+import { CardFace } from './Card';
 import { CookieIcon } from './Cookie';
 
 interface HomeScreenProps {
@@ -23,8 +23,8 @@ export function HomeScreen({ muted, onToggleMute, onNewGame, onContinue }: HomeS
 
       <div className="relative z-10 flex flex-col items-center text-center">
         <div className="mb-5 flex items-center justify-center animate-bannerIn">
-          <div className="-mr-3 -rotate-12">
-            <Card value={4} className="w-16" />
+          <div className="-mr-3 w-16 -rotate-12">
+            <CardFace value={4} />
           </div>
           <CookieIcon bitten className="z-10 h-24 w-24 drop-shadow-lg" />
         </div>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Game, GameConfig, GameStatus, HighCard, Player } from '@/game/types';
-import { BOARD_SIZES, COMPUTER_CARD_MS, COMPUTER_LINE_MS, GAME_OVER_MS } from '@/game/constants';
-import { defaultConfig, drawCard, drawHighCard, drawLine, newGame, rematchStarter } from '@/game/engine';
+import { BOARD_SIZES, COMPUTER_CARD_MS, COMPUTER_LINE_MS, GAME_OVER_MS, TOO_BIG_MS } from '@/game/constants';
+import { defaultConfig, drawCard, drawHighCard, drawLine, newGame, passTurn, rematchStarter } from '@/game/engine';
 import { chooseLine } from '@/game/ai';
 import { playSound, vibrate } from '@/game/sound';
 import { loadConfig, loadGame, loadMuted, saveConfig, saveGame, saveMuted } from '@/game/storage';
@@ -73,6 +73,7 @@ export default function App() {
       const next = drawCard(g);
       if (next === g) return;
       sound('card');
+      vibrate(15);
       setGame(next);
     },
     [sound]
@@ -92,7 +93,7 @@ export default function App() {
 
   // Computer players take their turn one step at a time, slowly enough to follow.
   useEffect(() => {
-    if (status !== 'playing' || !game || game.phase === 'over') return;
+    if (status !== 'playing' || !game || (game.phase !== 'draw' && game.phase !== 'lines')) return;
     const { kind } = config.seats[game.turn];
     if (kind === 'human') return;
     const drawing = game.phase === 'draw';
@@ -102,6 +103,13 @@ export default function App() {
     );
     return () => window.clearTimeout(t);
   }, [status, game, config, takeCard, putLine]);
+
+  // A card that is too big stays on show for a moment, then the next player tries.
+  useEffect(() => {
+    if (status !== 'playing' || game?.phase !== 'toobig') return;
+    const t = window.setTimeout(() => setGame(passTurn(game)), TOO_BIG_MS);
+    return () => window.clearTimeout(t);
+  }, [status, game]);
 
   // Leave the full board on screen for a moment before the results.
   const over = status === 'playing' && game?.phase === 'over';

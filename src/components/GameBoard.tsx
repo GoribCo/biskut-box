@@ -1,9 +1,10 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { LogOut } from 'lucide-react';
 import type { Game, Seat } from '@/game/types';
-import { scores } from '@/game/engine';
+import { openLines, scores } from '@/game/engine';
+import { MAX_CARD } from '@/game/constants';
 import { Board } from './Board';
-import { Card } from './Card';
+import { FlipCard } from './Card';
 import { CookieIcon } from './Cookie';
 import { FlyingCookie, type Flight } from './FlyingCookie';
 import { MuteButton } from './HomeScreen';
@@ -47,14 +48,20 @@ export function GameBoard({ game, seats, muted, onToggleMute, onCard, onLine, on
   const human = seat.kind === 'human';
   const over = game.phase === 'over';
   const drawing = game.phase === 'draw';
-  const linesText = `${game.linesLeft} ${game.linesLeft === 1 ? 'line' : 'lines'} left`;
+  const tooBig = game.phase === 'toobig';
+  const count = (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`;
+  const open = openLines(game).length;
   const message = over
     ? 'All the cookies are gone!'
-    : drawing
-      ? human
-        ? 'Tap the card'
-        : 'Drawing a card…'
-      : linesText;
+    : tooBig
+      ? `${game.card} is too big! Only ${count(open)} left`
+      : drawing
+        ? !human
+          ? 'Drawing a card…'
+          : open < MAX_CARD
+            ? `Flip a card: ${open === 1 ? 'only a 1' : `${open} or less`} counts`
+            : 'Flip the card'
+        : `Draw ${count(game.linesLeft)}`;
 
   return (
     <div ref={rootRef} className="flex min-h-[var(--screen)] flex-col bg-gradient-to-b from-felt-800 via-felt-900 to-felt-950">
@@ -87,17 +94,19 @@ export function GameBoard({ game, seats, muted, onToggleMute, onCard, onLine, on
               <span className="block max-w-full truncate font-display text-lg font-bold">
                 {over ? 'Game over' : `${seat.name}'s turn`}
               </span>
-              <span className="block text-sm font-bold text-gold-200">{message}</span>
+              <span className={`block text-sm font-bold ${tooBig ? 'text-lucky-200' : 'text-gold-200'}`}>{message}</span>
             </p>
-            <button
-              onClick={onCard}
-              disabled={!drawing || !human}
-              aria-label={game.card === null ? 'Draw a card' : `Card ${game.card}`}
-              className={`rounded-xl ${drawing && human ? 'animate-glow transition active:scale-95' : ''}`}
-            >
-              <Card key={game.card === null ? 'back' : 'front'} value={game.card} className="w-[4.75rem]" />
-            </button>
-            <span className="flex h-3 gap-1.5" aria-hidden="true">
+            {/* the turn changes with every card, so each turn starts with a fresh one on the deck */}
+            <FlipCard
+              key={game.turn}
+              value={game.card}
+              canFlip={drawing && human}
+              onFlip={onCard}
+              label={game.card === null ? 'Flip a card' : `Card ${game.card}`}
+              stack
+              className={`w-[var(--card)] ${drawing && human ? 'card-ready' : ''} ${tooBig ? 'card-refused' : ''}`}
+            />
+            <span className="mt-2 flex h-3 gap-1.5" aria-hidden="true">
               {Array.from({ length: over || drawing ? 0 : game.turnLines.length + game.linesLeft }, (_, i) => (
                 <span
                   key={i}

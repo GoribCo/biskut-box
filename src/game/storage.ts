@@ -53,7 +53,7 @@ export function validSave(value: unknown): SavedGame | null {
     g.rows === size.rows &&
     g.cols === size.cols &&
     g.playerCount === config.seats.length &&
-    (g.phase === 'draw' || g.phase === 'lines') &&
+    ['draw', 'lines', 'toobig'].includes(g.phase) &&
     g.lines?.length === lineCount(size) &&
     g.boxes?.length === boxCount(size) &&
     [g.deck, g.turnLines, g.bestTurn].every(Array.isArray);

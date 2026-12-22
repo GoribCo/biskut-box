@@ -74,7 +74,7 @@ With 4 players, Small gives each person only about 2 turns, so the setup screen 
 |---|---|
 | Cards or dice? | **Our own cards, numbered 1 to 6.** Not UNO cards and not dice. Only 1 to 6 appear in the reel. |
 | How are they drawn? | From a shuffled deck of 24 (four of each), reshuffled when empty, so luck evens out. |
-| Card is bigger than the lines left? | Draw all the remaining lines and the game ends. |
+| Card is bigger than the lines left? | **Not accepted.** Only a card equal to or lower than the lines left can be played. A bigger one is shown as too big, nothing is drawn, and the turn passes. |
 | Tie for the most cookies? | A draw between those players: "Cookies shared!" |
 | Who starts? | **High card starts.** Each player draws a card and the highest goes first. Players tied for highest draw again. These cards go back and the deck is shuffled before play. |
 | Who is next? | Turns go round in seat order from the starter. |
@@ -100,7 +100,7 @@ About one game in five is a draw. If that feels too common in playtesting, add a
 ## 3. First version (MVP)
 
 **In**
-- **2 to 4 players on one phone**, taking turns. The default is 2, as in the reel.
+- **2 to 4 players on one phone**, sitting side by side and taking turns. No online play and no database. The default is 2, as in the reel.
 - **Three board sizes.** The default is 4 × 5.
 - **Our own card design**, numbered 1 to 6.
 - **Computer players**: any seat except the first can be a computer. Easy bot (random lines) and Normal bot (closes the cheapest square, otherwise avoids setting one up).
@@ -109,7 +109,6 @@ About one game in five is a draw. If that feels too common in playtesting, add a
 - Works offline, installs to the home screen, deploys to GitHub Pages.
 
 **Later**
-- Online play with a friend.
 - Custom board sizes.
 - Special cards (skip, steal a cookie, wild), golden cookie, cookie themes.
 - Hard computer player.
@@ -146,7 +145,7 @@ Each player draws one card. The highest is highlighted and that player starts. C
 With 3 or 4 players, the score bar shows all of them in turn order in equal columns.
 
 **One turn**
-1. The active player's side lights up. They tap the deck and the card flips.
+1. The active player's side lights up. They flip the top card of the deck: drag it sideways and it turns with the finger, or tap it. Let go before halfway and it falls back face down.
 2. Open lines show faintly. The player taps between two dots, and the line is drawn in their colour.
 3. The count goes up with each line: "1, 2, 3…".
 4. Closing a square makes the cookie fly to the player's score and leaves their mark.
@@ -163,7 +162,7 @@ Winner, final ranking and cookie counts, each player's stack of cookies, biggest
 - Whiteboard background, hand-drawn wobbly marker lines, one colour per player.
 - Round, warm biscuits drawn in SVG with a small bite animation when won.
 - Sounds: card flip, marker squeak, cookie crunch, win jingle.
-- **Our own cards:** cream card with a rounded edge, a big hand-drawn number, and that many small biscuits beneath it, so the value reads at a glance. The back has a cookie pattern. Higher numbers get a warmer colour, and a 6 gets a small sparkle.
+- **Our own cards:** the size and shape of a playing card, with a white edge, a coloured middle, a big number on a biscuit and the number again in two corners. The back has a cookie pattern. Higher numbers get a warmer colour, and a 6 gets a small sparkle.
 - **Our own game name too.** UNO is a trademark, so no UNO name, logo or card art.
 - The reel shows real people and belongs to its creator, so nothing from it goes into the game.
 
@@ -206,7 +205,7 @@ interface Game {
   boxes: (Player | null)[];        // who won each cookie (20 on 4 × 5)
   starter: Player;                 // needed for the rematch rule
   turn: Player;
-  phase: 'draw' | 'lines' | 'over';
+  phase: 'draw' | 'lines' | 'toobig' | 'over';
   card: number | null;
   linesLeft: number;
   deck: number[];
@@ -216,7 +215,7 @@ interface Game {
 }
 ```
 
-The rules are plain functions with no React, timers or hidden randomness (the random source is passed in), so they are easy to test and can be reused for online play. Nothing in them assumes 2 players or a 4 × 5 board: lines = rows × (cols + 1) + cols × (rows + 1). Scores are counted from `boxes`, not stored separately.
+The rules are plain functions with no React, timers or hidden randomness (the random source is passed in), so they are easy to test. Nothing in them assumes 2 players or a 4 × 5 board: lines = rows × (cols + 1) + cols × (rows + 1). Scores are counted from `boxes`, not stored separately.
 
 ## 7. Build steps
 
@@ -251,11 +250,12 @@ Playtest with real people before release. Watch for mis-taps, slow turns and too
 - The name is **Biskut Box (বিস্কুট বক্স)**. Still to do before release: check that no other game or app uses it.
 - Our own cards, numbered 1 to 6. No UNO cards and no dice.
 - High card starts.
+- Everyone plays on one phone, side by side. No online play and no database.
+- Near the end, a card bigger than the lines left is not accepted and the turn passes.
 - The number of players can vary. The default is 2.
 - The board size can vary. The default is 4 × 5.
 
 **Still open** (the plan uses the first option unless you say otherwise)
 1. **Limits?** Up to 4 players and three board sizes, or more?
-2. **Online?** One phone plus computer players, or online from the start? Online needs a server and makes the project much larger.
-3. **Language?** English, Bangla, or both?
-4. **Repository?** The code still points to the `jutai` repository on GitHub. Merging to `main` there replaces the live Jutai page.
+2. **Language?** English, Bangla, or both?
+3. **Repository?** The code still points to the `jutai` repository on GitHub. Merging to `main` there replaces the live Jutai page.
