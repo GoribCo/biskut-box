@@ -31,7 +31,7 @@ body {
 .play-area {
   --side: 100%;
   --card: clamp(5rem, calc(var(--screen) * 0.155), 8.5rem);
-  --room: calc(var(--screen) - 15.75rem - var(--card) * 1.4);
+  --room: calc(var(--screen) - 16.25rem - var(--card) * 1.4);
 }
 .board-box {
   /* as wide as the screen allows, but never so tall that the card falls off it */
@@ -40,7 +40,7 @@ body {
 @media (orientation: landscape) and (max-height: 600px) {
   .play-area {
     --side: 11rem;
-    --room: calc(var(--screen) - 9.5rem);
+    --room: calc(var(--screen) - 9.75rem);
     flex-direction: row;
     align-items: center;
     justify-content: center;

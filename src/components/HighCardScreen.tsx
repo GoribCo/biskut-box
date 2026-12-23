@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, Play } from 'lucide-react';
 import type { HighCard, Seat } from '@/game/types';
 import { COMPUTER_CARD_MS } from '@/game/constants';
+import { playerStyle } from '@/game/constants';
 import { FlipCard } from './Card';
 import { MarkBadge } from './Mark';
 
@@ -74,9 +75,11 @@ export function HighCardScreen({ seats, highCard, onFlip, onCancel, onStart }: H
                     won ? 'ring-4 ring-gold-400' : ''
                   } ${allShown && !won ? 'opacity-50' : ''}`}
                 />
-                <span className="mt-1 flex max-w-full items-center gap-1.5 text-sm font-bold">
+                <span className="mt-1 flex max-w-full items-center gap-1.5 text-base font-bold">
                   <MarkBadge player={player} className="h-6 w-6" />
-                  <span className="truncate">{seats[player].name}</span>
+                  <span className="truncate" style={{ color: playerStyle(player).name }}>
+                    {seats[player].name}
+                  </span>
                 </span>
               </div>
             );

@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { LogOut } from 'lucide-react';
 import type { Game, Seat } from '@/game/types';
 import { openLines, scores } from '@/game/engine';
-import { MAX_CARD } from '@/game/constants';
+import { MAX_CARD, playerStyle } from '@/game/constants';
 import { Board } from './Board';
 import { FlipCard } from './Card';
 import { CookieIcon } from './Cookie';
@@ -91,7 +91,10 @@ export function GameBoard({ game, seats, muted, onToggleMute, onCard, onLine, on
 
           <div className="flex flex-col items-center gap-2" style={{ width: 'var(--side)' }}>
             <p aria-live="polite" className="text-center text-white">
-              <span className="block max-w-full truncate font-display text-lg font-bold">
+              <span
+                className="block max-w-full truncate font-display text-2xl font-bold"
+                style={{ color: over ? undefined : playerStyle(game.turn).name }}
+              >
                 {over ? 'Game over' : `${seat.name}'s turn`}
               </span>
               <span className={`block text-sm font-bold ${tooBig ? 'text-lucky-200' : 'text-gold-200'}`}>{message}</span>

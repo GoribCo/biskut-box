@@ -25,14 +25,16 @@ export interface PlayerStyle {
   mark: MarkName;
   /** Marker colour on the white board. */
   solid: string;
+  /** The player's name on the dark green background. */
+  name: string;
   gradient: string;
 }
 
 export const PLAYER_STYLES: PlayerStyle[] = [
-  { mark: 'circle', solid: '#db2777', gradient: 'from-pink-500 to-pink-700' },
-  { mark: 'cross', solid: '#1f2937', gradient: 'from-slate-600 to-slate-800' },
-  { mark: 'triangle', solid: '#0369a1', gradient: 'from-sky-500 to-sky-700' },
-  { mark: 'star', solid: '#15803d', gradient: 'from-green-600 to-green-800' },
+  { mark: 'circle', solid: '#db2777', name: '#f9a8d4', gradient: 'from-pink-500 to-pink-700' },
+  { mark: 'cross', solid: '#1f2937', name: '#c4b5fd', gradient: 'from-slate-600 to-slate-800' },
+  { mark: 'triangle', solid: '#0369a1', name: '#7dd3fc', gradient: 'from-sky-500 to-sky-700' },
+  { mark: 'star', solid: '#15803d', name: '#bef264', gradient: 'from-green-600 to-green-800' },
 ];
 
 export function playerStyle(player: number): PlayerStyle {

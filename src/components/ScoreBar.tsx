@@ -1,5 +1,6 @@
 import { Bot } from 'lucide-react';
 import type { Player, Seat } from '@/game/types';
+import { playerStyle } from '@/game/constants';
 import { CookieIcon } from './Cookie';
 import { MarkBadge } from './Mark';
 
@@ -19,10 +20,10 @@ export function ScoreBar({ seats, scores, active }: ScoreBarProps) {
           data-score={i}
           aria-current={i === active || undefined}
           className={`flex flex-col items-center rounded-2xl border px-1 py-1.5 transition-colors ${
-            i === active ? 'border-gold-300 bg-white/20 name-glow text-gold-300' : 'border-white/10 bg-white/5'
+            i === active ? 'border-gold-300 bg-felt-950/80 name-glow text-gold-300' : 'border-white/10 bg-white/5'
           }`}
         >
-          <span className="flex w-full items-center justify-center gap-1 text-xs font-bold text-white">
+          <span className="flex w-full items-center justify-center gap-1 text-sm font-bold" style={{ color: playerStyle(i).name }}>
             {seat.kind !== 'human' && <Bot className="h-3 w-3 shrink-0" aria-label="Computer" />}
             <span className="truncate">{seat.name}</span>
           </span>

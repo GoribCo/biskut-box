@@ -56,7 +56,7 @@ export function GameResults({ game, seats, onPlayAgain, onNewGame }: GameResults
               <span className="w-4 text-center font-display text-lg font-bold text-gold-300">{place}</span>
               <MarkBadge player={player} />
               <div className="min-w-0 flex-1">
-                <div className="truncate font-extrabold text-white">{seats[player].name}</div>
+                <div className="truncate font-extrabold" style={{ color: playerStyle(player).name }}>{seats[player].name}</div>
                 <div className="mt-1 flex flex-wrap pl-1.5" aria-hidden="true">
                   {Array.from({ length: cookies }, (_, j) => (
                     <CookieIcon key={j} className="-ml-1.5 h-5 w-5" />
