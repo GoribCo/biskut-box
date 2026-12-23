@@ -78,6 +78,8 @@ export function HomeScreen({ muted, onToggleMute, onNewGame, onContinue }: HomeS
           <Hand className="h-4 w-4" />
           Pass one phone around, or play the computer
         </div>
+
+        <p className="mt-6 text-xs font-semibold text-white/60">© {new Date().getFullYear()} <a href="https://goribco.github.io/" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-white">GoribCo</a> · <a href="https://github.com/GoribCo/biskut-box" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-white">GitHub</a></p>
       </div>
     </div>
   );
